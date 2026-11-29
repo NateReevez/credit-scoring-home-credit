@@ -1,8 +1,6 @@
 # Данные Kaggle не публикуем (размер + правила соревнования)
 data/raw/
 data/processed/
-*.csv
-*.csv.gz
 *.zip
 
 # Секреты
