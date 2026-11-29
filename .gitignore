@@ -1,0 +1,26 @@
+# Данные Kaggle не публикуем (размер + правила соревнования)
+data/raw/
+data/processed/
+*.csv
+*.csv.gz
+*.zip
+
+# Секреты
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# macOS / IDE
+.DS_Store
+.idea/
+.vscode/
