@@ -1,0 +1,28 @@
+{
+  "scorecard": {
+    "C": 1
+  },
+  "random_forest": {
+    "n_estimators": 300,
+    "min_samples_leaf": 50,
+    "max_features": "sqrt",
+    "max_depth": 16
+  },
+  "lightgbm": {
+    "subsample": 0.9,
+    "reg_lambda": 10,
+    "num_leaves": 31,
+    "n_estimators": 800,
+    "min_child_samples": 100,
+    "learning_rate": 0.02,
+    "colsample_bytree": 0.4
+  },
+  "mlp": {
+    "learning_rate_init": 0.001,
+    "hidden_layer_sizes": [
+      64,
+      32
+    ],
+    "alpha": 0.001
+  }
+}

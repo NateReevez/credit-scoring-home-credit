@@ -27,11 +27,12 @@ credit-scoring/
 │   └── queries.sql           # проверочные запросы
 ├── notebooks/
 │   ├── 01_data_preparation.ipynb   # загрузка, EDA, очистка, слои
-│   └── 02_baseline_scorecard.ipynb # baseline: скор-карта WoE + логрегрессия
+│   ├── 02_baseline_scorecard.ipynb # baseline: скор-карта WoE + логрегрессия
+│   └── 03_model_experiments.ipynb  # RF, LightGBM, MLP + подбор гиперпараметров
 ├── src/
 │   ├── config.py, db.py
 │   ├── data/                 # load_raw, cleaning, features, selection
-│   ├── models/               # scorecard, metrics
+│   ├── models/               # scorecard, metrics, economics, fairness, preprocess
 │   └── etl_pipeline.py       # raw -> cleaned -> features -> enriched
 ├── models/                   # сохраненные модели (.joblib) и таблица скор-карты
 └── docs/
@@ -70,6 +71,7 @@ credit-scoring/
 - [x] Блок 2. Работа с данными: загрузка в PostgreSQL, EDA, очистка, слои raw / cleaned / features / enriched
 - [ ] Блок 1. Требования, архитектура, гипотезы и A/B-тест
 - [x] Блок 3.1. Baseline: скор-карта (AUC 0.753 на test)
-- [ ] Блок 3.2–3.3. Эксперименты с алгоритмами, финальная модель
+- [x] Блок 3.2. Эксперименты: RF, LightGBM, MLP + подбор гиперпараметров (лучший LightGBM, AUC 0.772)
+- [ ] Блок 3.3. Финальная модель
 - [ ] Блок 5. FastAPI + Docker Compose
 - [ ] Блок 6. Тесты и документация
