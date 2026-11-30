@@ -1,4 +1,5 @@
 services:
+  # База данных со слоями raw / cleaned / features / enriched
   postgres:
     image: postgres:16
     container_name: credit_scoring_db
@@ -14,6 +15,31 @@ services:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-scoring} -d ${POSTGRES_DB:-credit_scoring}"]
       interval: 5s
       retries: 10
+
+  # REST API скоринга: http://localhost:8000/docs
+  api:
+    build: .
+    container_name: credit_scoring_api
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  # ETL-пайплайн (запуск по требованию): docker compose --profile etl run --rm etl
+  etl:
+    build: .
+    profiles: ["etl"]
+    command: ["python", "-m", "src.etl_pipeline"]
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-credit_scoring}
+      POSTGRES_USER: ${POSTGRES_USER:-scoring}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-scoring}
+    volumes:
+      - ./data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 volumes:
   pgdata:

@@ -1,0 +1,13 @@
+# Зависимости образа Docker (API + ETL), без Jupyter и графиков
+pandas==3.0.5
+numpy==2.5.3
+scipy==1.18.1
+scikit-learn==1.9.1
+lightgbm==4.7.0
+joblib==1.6.0
+SQLAlchemy==2.1.9
+psycopg2-binary==2.9.13
+python-dotenv==1.2.3
+fastapi==0.165.0
+uvicorn==0.54.0
+pydantic==2.13.5
