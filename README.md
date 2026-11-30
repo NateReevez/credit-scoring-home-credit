@@ -7,36 +7,59 @@
 **Данные:** [Home Credit Default Risk](https://www.kaggle.com/competitions/home-credit-default-risk) —
 заявки (`application_train`, 307 тыс. клиентов, 122 признака) и кредитная история из бюро (`bureau`, 1.7 млн кредитов).
 
-**Бизнес-требования:** AUC-ROC ≥ 0.75, интерпретируемость модели, отсутствие дискриминации
-по защищенным признакам (fairness), время инференса < 200 мс.
+## Результаты
+
+| Требование | Результат |
+|---|---|
+| AUC-ROC ≥ 0.75 | **0.772** на test (95% ДИ 0.765–0.778), LightGBM |
+| Интерпретируемость | SHAP: глобальная важность + причины решения (reason codes) по каждому клиенту; скор-карта как champion |
+| Fairness | пол и семейное положение исключены (AUC −0.001), правило 4/5 по полу выполнено (DI = 0.92); молодые до 25 — DI = 0.73, нужны меры |
+| Инференс < 200 мс | ~1.5 мс модель, ~15 мс обработка запроса в API (~30 мс с сетью) |
+
+| Модель | AUC test | Gini | Переобучение |
+|---|---|---|---|
+| Скор-карта (WoE + логрегрессия), baseline | 0.753 | 0.506 | нет |
+| Random Forest (tuned) | 0.755 | 0.509 | сильное |
+| **LightGBM (tuned) — финальная** | **0.772** | **0.544** | умеренное |
+| MLP (tuned) | 0.743 | 0.486 | слабое |
+
+Порог отсечения выбран по максимуму прибыли (PD < 0.155, одобрение 86.5%):
+прибыль портфеля test выше на 16% относительно «одобрить всех» и на 2–3% относительно скор-карты.
 
 ## Структура проекта
 
 ```
 credit-scoring/
 ├── README.md
-├── requirements.txt
-├── docker-compose.yml        # PostgreSQL
+├── requirements.txt          # зависимости для разработки (ноутбуки, тесты)
+├── requirements-docker.txt   # зависимости образа (API + ETL)
+├── Dockerfile
+├── docker-compose.yml        # postgres + api + etl
 ├── .env.example
-├── data/
-│   └── raw/                  # CSV с Kaggle (в git не попадают)
+├── pytest.ini
+├── data/raw/                 # CSV с Kaggle (в git не попадают)
 ├── sql/
 │   ├── schema.sql            # схемы слоев + raw-таблицы
 │   ├── layers.sql            # cleaned.bureau + агрегаты бюро
 │   ├── features.sql          # итоговая витрина признаков клиента
 │   └── queries.sql           # проверочные запросы
 ├── notebooks/
-│   ├── 01_data_preparation.ipynb   # загрузка, EDA, очистка, слои
+│   ├── 01_data_preparation.ipynb   # загрузка в PostgreSQL, EDA, очистка, слои
 │   ├── 02_baseline_scorecard.ipynb # baseline: скор-карта WoE + логрегрессия
-│   └── 03_model_experiments.ipynb  # RF, LightGBM, MLP + подбор гиперпараметров
+│   ├── 03_model_experiments.ipynb  # RF, LightGBM, MLP + подбор гиперпараметров
+│   ├── 04_final_model.ipynb        # выбор, глубокая оценка, SHAP, экономика порога, fairness, экспорт
+│   └── 05_hypotheses_ab_test.ipynb # проверка гипотез, план A/B-теста, расчет мощности
 ├── src/
 │   ├── config.py, db.py
 │   ├── data/                 # load_raw, cleaning, features, selection
-│   ├── models/               # scorecard, metrics, economics, fairness, preprocess
+│   ├── models/               # scorecard, metrics, economics, fairness, preprocess, predict
 │   └── etl_pipeline.py       # raw -> cleaned -> features -> enriched
-├── models/                   # сохраненные модели (.joblib) и таблица скор-карты
+├── api/                      # FastAPI: main.py, schemas.py
+├── models/                   # final_model.joblib, model_metadata.json, reference_sample.csv, скор-карта
+├── tests/                    # unit + интеграционные тесты (покрытие 88%)
 └── docs/
-    └── figures/              # графики для отчета
+    ├── figures/              # графики для отчета
+    └── hypotheses_results.csv
 ```
 
 ## Логические слои данных (PostgreSQL)
@@ -50,28 +73,61 @@ credit-scoring/
 
 ## Запуск
 
-1. Скачать данные с Kaggle (нужно принять правила соревнования) и положить
-   `application_train.csv`, `bureau.csv`, `HomeCredit_columns_description.csv` в `data/raw/`.
-2. Поднять PostgreSQL и установить зависимости (Python 3.11+):
-   ```bash
-   cp .env.example .env
-   docker compose up -d
-   python3 -m venv .venv && source .venv/bin/activate
-   pip install -r requirements.txt
-   ```
-3. Построить все слои данных одной командой:
-   ```bash
-   python -m src.etl_pipeline
-   ```
-   или пошагово в ноутбуке `notebooks/01_data_preparation.ipynb` (`jupyter notebook`).
-4. Проверить результат: `sql/queries.sql`.
+### 1. Данные
+Скачать с Kaggle (нужно принять правила соревнования) и положить в `data/raw/`:
+`application_train.csv`, `bureau.csv`, `HomeCredit_columns_description.csv`.
 
-## Статус
+### 2. Всё в Docker
+```bash
+cp .env.example .env
+docker compose up -d --build                  # PostgreSQL + API
+docker compose --profile etl run --rm etl     # построить слои данных в БД (~3 мин)
+```
+API: http://localhost:8000/docs (Swagger UI).
 
-- [x] Блок 2. Работа с данными: загрузка в PostgreSQL, EDA, очистка, слои raw / cleaned / features / enriched
-- [ ] Блок 1. Требования, архитектура, гипотезы и A/B-тест
-- [x] Блок 3.1. Baseline: скор-карта (AUC 0.753 на test)
-- [x] Блок 3.2. Эксперименты: RF, LightGBM, MLP + подбор гиперпараметров (лучший LightGBM, AUC 0.772)
-- [ ] Блок 3.3. Финальная модель
-- [ ] Блок 5. FastAPI + Docker Compose
-- [ ] Блок 6. Тесты и документация
+### 3. Локально (ноутбуки, тесты)
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+docker compose up -d postgres
+python -m src.etl_pipeline                    # слои данных
+jupyter notebook                              # ноутбуки 01 -> 05 по порядку
+pytest                                        # тесты + отчет о покрытии
+uvicorn api.main:app --reload                 # API без Docker
+```
+
+## API
+
+| Метод | Путь | Что делает |
+|---|---|---|
+| GET | `/health` | статус, версия модели, порог |
+| POST | `/score` | скоринг одного клиента |
+| POST | `/score/batch` | скоринг до 1000 клиентов |
+
+Пример запроса — в Swagger UI (кнопка «Try it out» у `/score` подставит пример клиента). Ответ:
+```json
+{"pd": 0.0789, "score": 558, "decision": "approve",
+ "reason_codes": ["amt_goods_price", "credit_term", "name_education_type"],
+ "model_version": "1.0.0", "latency_ms": 13.9}
+```
+Входные данные валидируются (диапазоны, обязательные поля, нормализация категорий), при ошибке — HTTP 422.
+При старте API загружает модель и проверяет ее на эталонных клиентах (`src/models/predict.py`).
+
+## Гипотезы (ноутбук 05)
+
+| Гипотеза | Результат | Вердикт |
+|---|---|---|
+| H1. Без пола и семейного положения AUC падает < 0.005 | ΔAUC = +0.001 (p = 0.08) | подтверждена |
+| H2. Скор-карта дает AUC ≥ 0.75 | 0.753, нижняя граница 0.747 | не подтверждена статистически |
+| H3. Данные бюро значимо улучшают модель | ΔAUC = +0.003 (p < 0.001) | подтверждена |
+| H4. LightGBM лучше скор-карты > 0.01 AUC | ΔAUC = +0.019, ДИ [0.016; 0.022] | подтверждена |
+| H5. Порог по прибыли лучше порога по F1 | в базовом сценарии пороги совпали; при других марже/LGD выигрыш до 32 млн | опровергнута в базовом сценарии |
+| B2. Микрозаймы — стоп-фактор | риск ×2.6, модель недооценивает, но жесткий отказ убыточен | частично подтверждена |
+| B4. Выше ПДН — выше дефолт | связь слабая и немонотонная (смещение отбора) | опровергнута |
+| B8. Молодых одобряют ≥ 80% от максимума | DI = 0.73 | опровергнута |
+
+## Экономические допущения
+
+Ставка 18%, маржа после фондирования и расходов 2.5% годовых, срок 24 мес.; target = 1 трактуется как выход в просрочку 30+;
+roll rates 60% (31–60 → 61–90) и 80% (61–90 → 90+); EAD = 85% суммы; LGD = 65%;
+затраты на взыскание 0.5% / 1.5% / 3% от EAD по бакетам. Точка безубыточности PD = 15.5%.
