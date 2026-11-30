@@ -52,6 +52,8 @@ def delong_test(y, p1, p2):
     s01, s10 = np.cov(np.vstack(v01)), np.cov(np.vstack(v10))
     s = s01 / m + s10 / n
     var = s[0, 0] + s[1, 1] - 2 * s[0, 1]
+    if var <= 1e-12:                       # предсказания совпадают - разницы нет
+        return aucs[0], aucs[1], 0.0, 1.0
     z = (aucs[0] - aucs[1]) / np.sqrt(var)
     return aucs[0], aucs[1], z, 2 * stats.norm.sf(abs(z))
 
