@@ -16,12 +16,28 @@ services:
       interval: 5s
       retries: 10
 
+  # Онлайн-хранилище признаков
+  redis:
+    image: redis:7-alpine
+    container_name: credit_scoring_redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
   # REST API скоринга: http://localhost:8000/docs
   api:
     build: .
     container_name: credit_scoring_api
     ports:
       - "8000:8000"
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      redis:
+        condition: service_healthy
     restart: unless-stopped
 
   # ETL-пайплайн (запуск по требованию): docker compose --profile etl run --rm etl
@@ -39,6 +55,25 @@ services:
       - ./data:/app/data
     depends_on:
       postgres:
+        condition: service_healthy
+
+  # Feature store (запуск по требованию, после etl):
+  # docker compose --profile fs run --rm feature-store
+  feature-store:
+    build: .
+    profiles: ["fs"]
+    command: ["sh", "-c", "python -m src.feature_store.offline && python -m src.feature_store.scraping && python -m src.feature_store.online --sample test"]
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-credit_scoring}
+      POSTGRES_USER: ${POSTGRES_USER:-scoring}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-scoring}
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
 volumes:

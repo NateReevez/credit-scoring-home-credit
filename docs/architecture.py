@@ -50,23 +50,27 @@ ax.text(8.1, 9.35, "Архитектура системы кредитного �
 
 # 1. Источники
 cluster(0.15, 2.6, 2.75, 8.6, "1. Источники данных", BLUE)
-box(1.45, 7.4, 2.4, 1.1, "Кредитный конвейер\nпоток заявок,\nполучение решений", BLUE, dashed=True, size=8.5)
-box(1.45, 5.6, 2.4, 1.1, "Kaggle: Home Credit\napplication_train.csv\nbureau.csv", BLUE, size=8.5)
-box(1.45, 3.7, 2.4, 0.9, "Бюро кредитных\nисторий (БКИ)", BLUE, dashed=True, size=8.5)
+box(1.45, 7.65, 2.4, 1.0, "Кредитный конвейер\nпоток заявок,\nполучение решений", BLUE, dashed=True, size=8.5)
+box(1.45, 6.2, 2.4, 1.0, "Kaggle: Home Credit\napplication_train.csv\nbureau.csv", BLUE, size=8.5)
+box(1.45, 4.75, 2.4, 1.0, "cbr.ru: ключевая\nставка ЦБ\n(веб-скрапинг)", BLUE, size=8.5)
+box(1.45, 3.35, 2.4, 0.85, "Бюро кредитных\nисторий (БКИ)", BLUE, dashed=True, size=8.5)
 
 # 2. ETL
 cluster(3.05, 2.6, 5.25, 8.6, "2. ETL", GRAY)
 box(4.15, 5.6, 2.0, 3.6, "ETL-пайплайн\nPython + SQL\nsrc/etl_pipeline.py\n\n1. загрузка (COPY)\n2. очистка\n3. признаки\n4. отбор:\nIV, корреляции", GRAY, size=8.5)
 
-# 3. Хранилище
-cluster(5.6, 2.6, 8.4, 8.6, "3. PostgreSQL 16", GREEN)
-for y, text in [(7.6, "raw\nисходные данные"), (6.55, "cleaned\nочистка, train/test"),
-                (5.5, "features\nпризнаки + агрегаты бюро"), (4.45, "enriched\nотбор, аудит-атрибуты")]:
-    box(7.0, y, 2.4, 0.8, text, GREEN, size=8.5)
-for y0, y1 in [(7.2, 6.95), (6.15, 5.9), (5.1, 4.85)]:
+# 3. Хранилища
+cluster(5.6, 2.6, 8.4, 8.6, "3. Хранилища", GREEN)
+for y, text in [(7.75, "raw\nисходные данные"), (6.85, "cleaned\nочистка, train/test"),
+                (5.95, "features\nпризнаки + агрегаты бюро"), (5.05, "enriched\nотбор, аудит-атрибуты"),
+                (4.0, "feature_store (offline)\nсрезы, point-in-time, ставка")]:
+    box(7.0, y, 2.4, 0.68, text, GREEN, size=8)
+for y0, y1 in [(7.41, 7.19), (6.51, 6.29), (5.61, 5.39)]:
     arrow([(7.0, y0), (7.0, y1)], color=GREEN)
-ax.text(7.0, 3.35, "sql/schema.sql · layers.sql\nfeatures.sql · queries.sql", ha="center", va="center",
-        fontsize=8, color=GREEN, style="italic")
+arrow([(7.0, 4.71), (7.0, 4.34)], color=GREEN)
+box(7.0, 3.05, 2.4, 0.68, "Redis (online)\nпризнаки для скоринга", RED.replace("C44E52", "C44E52"), size=8)
+arrow([(7.0, 3.66), (7.0, 3.39)], color=GREEN)
+ax.text(6.9, 3.53, "материализация", fontsize=7.5, color=GREEN, va="center", ha="right")
 
 # 4. ML
 cluster(8.8, 2.6, 11.6, 8.6, "4. Машинное обучение", ORANGE)
@@ -78,7 +82,7 @@ arrow([(10.2, 4.97), (10.2, 4.38)], color=ORANGE)
 
 # 5. Сервинг
 cluster(12.0, 2.6, 15.8, 8.6, "5. Сервинг (Docker)", PURPLE)
-box(13.9, 6.95, 3.2, 2.0, "REST API · FastAPI\nPOST /score, /score/batch\nGET /health\nвалидация Pydantic\nPD · балл · решение · причины", PURPLE)
+box(13.9, 6.95, 3.2, 2.0, "REST API · FastAPI\nPOST /score, /score/batch\nGET /score/client/{id}, /macro, /health\nвалидация Pydantic\nPD · балл · решение · причины", PURPLE, size=8.5)
 box(13.9, 4.0, 3.0, 1.15, "Логи решений и исходы\nPostgreSQL: decisions / outcomes\n(для A/B и мониторинга)", GREEN, dashed=True, size=8.5)
 
 # 6. Мониторинг
@@ -88,12 +92,14 @@ box(12.6, 1.0, 2.1, 1.2, "A/B-тест\nchampion vs challenger\nтень → 80/
 box(14.75, 1.0, 1.9, 1.2, "Технический\nhealthcheck,\nвремя ответа, self-check", RED, size=8)
 
 # потоки
-arrow([(1.4, 7.9), (1.4, 8.95), (13.4, 8.95), (13.4, 7.95)], dashed=True, color=PURPLE, both=True,
+arrow([(1.45, 8.15), (1.45, 8.95), (13.4, 8.95), (13.4, 7.95)], dashed=True, color=PURPLE, both=True,
       label="заявка (JSON)  ⇄  решение", label_xy=(7.0, 8.95))
-arrow([(2.65, 5.6), (3.15, 5.6)])
-arrow([(2.65, 3.7), (3.15, 4.2)], dashed=True)
-arrow([(5.15, 6.9), (5.8, 7.5)])
-arrow([(8.2, 4.45), (8.95, 7.2)], label="train / test", label_xy=(8.42, 5.9), label_rot=74)
+arrow([(2.65, 6.2), (3.15, 6.2)])
+arrow([(2.65, 4.75), (3.15, 4.9)])
+arrow([(2.65, 3.35), (3.15, 4.0)], dashed=True)
+arrow([(5.15, 6.9), (5.8, 7.6)])
+arrow([(5.15, 4.3), (5.8, 4.0)])
+arrow([(8.2, 5.05), (8.95, 7.2)], label="train / test", label_xy=(8.45, 6.2), label_rot=71)
 arrow([(11.45, 3.75), (12.3, 6.3)], label="загрузка +\nself-check", label_xy=(11.85, 4.6))
 arrow([(13.9, 5.95), (13.9, 4.58)], dashed=True, color=PURPLE)
 arrow([(15.5, 6.4), (15.62, 6.4), (15.62, 1.6)], color=PURPLE)
@@ -101,6 +107,9 @@ arrow([(12.9, 3.42), (10.6, 1.6)], dashed=True, color=RED)
 arrow([(13.6, 3.42), (12.75, 1.6)], dashed=True, color=RED)
 arrow([(9.3, 1.6), (9.3, 2.3), (8.62, 2.3), (8.62, 7.6), (8.95, 7.6)], dashed=True, color=RED,
       label="триггер\nпереобучения", label_xy=(8.25, 1.95))
+
+arrow([(8.2, 3.05), (8.45, 3.05), (8.45, 2.45), (12.2, 2.45), (12.2, 6.1), (12.3, 6.1)], color=RED,
+      label="признаки по id клиента", label_xy=(10.6, 2.45))
 
 # легенда
 ax.add_patch(FancyBboxPatch((0.4, 1.15), 0.7, 0.4, boxstyle="round,pad=0.02", fc="white", ec="#333333", lw=1.4))

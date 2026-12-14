@@ -100,3 +100,12 @@ class HealthResponse(BaseModel):
     status: str
     model_version: str
     threshold: float
+
+
+class MacroResponse(BaseModel):
+    key_rate: float = Field(description="Ключевая ставка ЦБ, % (веб-скрапинг cbr.ru)")
+    rate_date: str
+    margin: float = Field(description="Маржа после фондирования и расходов при этой ставке, доля в год")
+    breakeven_pd: float = Field(description="Точка безубыточности PD при этой ставке")
+    model_threshold: float = Field(description="Порог одобрения модели")
+    threshold_review_needed: bool = Field(description="Порог модели расходится с безубыточностью больше чем на 0.02")

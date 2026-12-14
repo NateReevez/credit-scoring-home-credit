@@ -47,21 +47,24 @@ credit-scoring/
 │   ├── schema.sql            # схемы слоев + raw-таблицы
 │   ├── layers.sql            # cleaned.bureau + агрегаты бюро
 │   ├── features.sql          # итоговая витрина признаков клиента
+│   ├── feature_store.sql     # feature store: группы признаков, backfill, point-in-time
 │   └── queries.sql           # проверочные запросы
 ├── notebooks/
 │   ├── 01_data_preparation.ipynb   # загрузка в PostgreSQL, EDA, очистка, слои
 │   ├── 02_baseline_scorecard.ipynb # baseline: скор-карта WoE + логрегрессия
 │   ├── 03_model_experiments.ipynb  # RF, LightGBM, MLP + подбор гиперпараметров
 │   ├── 04_final_model.ipynb        # выбор, глубокая оценка, SHAP, экономика порога, fairness, экспорт
-│   └── 05_hypotheses_ab_test.ipynb # проверка гипотез, план A/B-теста, расчет мощности
+│   ├── 05_hypotheses_ab_test.ipynb # проверка гипотез, план A/B-теста, расчет мощности
+│   └── 06_feature_store.ipynb      # feature store: PostgreSQL + Redis + скрапинг ставки ЦБ
 ├── src/
 │   ├── config.py, db.py
 │   ├── data/                 # load_raw, cleaning, features, selection
 │   ├── models/               # scorecard, metrics, economics, fairness, preprocess, predict
+│   ├── feature_store/        # offline (PostgreSQL), online (Redis), scraping (cbr.ru)
 │   └── etl_pipeline.py       # raw -> cleaned -> features -> enriched
 ├── api/                      # FastAPI: main.py, schemas.py
 ├── models/                   # final_model.joblib, model_metadata.json, reference_sample.csv, скор-карта
-├── tests/                    # unit + интеграционные тесты (покрытие 88%)
+├── tests/                    # unit + интеграционные тесты (46 тестов, покрытие 86%)
 └── docs/
     ├── requirements.md       # бизнес-задача, метрики, функциональные и нефункциональные требования
     ├── architecture.png      # схема архитектуры (исходник: architecture.py)
@@ -77,6 +80,8 @@ credit-scoring/
 | `cleaned` | `application`, `bureau` | без дубликатов и аномалий, пропуски заполнены, выбросы обрезаны, зафиксировано разбиение train/test |
 | `features` | `application_features`, `bureau_agg`, `client_features` | вычисляемые признаки + агрегаты кредитной истории |
 | `enriched` | `model_features`, `audit_attributes`, `feature_selection` | отобранные признаки (IV, корреляции) в one-hot; защищенные признаки отдельно для аудита fairness |
+| `feature_store` | `application_features`, `bureau_features`, `macro_features` | offline feature store: срезы признаков по времени, функции backfill и point-in-time, ключевая ставка ЦБ |
+| Redis | `features:client:<id>`, `macro:key_rate` | online feature store: последний срез признаков для скоринга в реальном времени |
 
 ## Запуск
 
@@ -89,6 +94,7 @@ credit-scoring/
 cp .env.example .env
 docker compose up -d --build                  # PostgreSQL + API
 docker compose --profile etl run --rm etl     # построить слои данных в БД (~3 мин)
+docker compose --profile fs run --rm feature-store   # feature store: срез признаков, скрапинг ставки, Redis
 ```
 API: http://localhost:8000/docs (Swagger UI).
 
@@ -110,6 +116,8 @@ uvicorn api.main:app --reload                 # API без Docker
 | GET | `/health` | статус, версия модели, порог |
 | POST | `/score` | скоринг одного клиента |
 | POST | `/score/batch` | скоринг до 1000 клиентов |
+| GET | `/score/client/{sk_id_curr}` | скоринг клиента по id: признаки из онлайн feature store (Redis) |
+| GET | `/macro` | текущая ключевая ставка (скрапинг cbr.ru) и точка безубыточности PD при ней |
 
 Пример запроса — в Swagger UI (кнопка «Try it out» у `/score` подставит пример клиента). Ответ:
 ```json
@@ -132,6 +140,18 @@ uvicorn api.main:app --reload                 # API без Docker
 | B2. Микрозаймы — стоп-фактор | риск ×2.6, модель недооценивает, но жесткий отказ убыточен | частично подтверждена |
 | B4. Выше ПДН — выше дефолт | связь слабая и немонотонная (смещение отбора) | опровергнута |
 | B8. Молодых одобряют ≥ 80% от максимума | DI = 0.73 | опровергнута |
+
+## Feature Store (ноутбук 06)
+
+- **Offline (PostgreSQL, схема `feature_store`):** три группы признаков с явной схемой и `CHECK`-ограничениями;
+  каждая строка — срез признаков клиента на момент `feature_timestamp`. SQL-функции: `backfill_application_features`,
+  `backfill_bureau_features` (заполнение исторических срезов), `features_as_of` (признаки «на дату»), `upsert_key_rate`, `key_rate_as_of`.
+  ETL: `python -m src.feature_store.offline`.
+- **Online (Redis):** материализация последнего среза (`python -m src.feature_store.online --sample test`),
+  Python API `OnlineFeatureStore.get / get_many / get_macro`; чтение признаков клиента — ~0.1 мс против ~4 мс в PostgreSQL.
+- **Веб-скрапинг:** ключевая ставка Банка России с cbr.ru (`python -m src.feature_store.scraping`) →
+  `feature_store.macro_features` и Redis. От ставки зависит маржа и точка безубыточности PD:
+  при 14% — 0.155 (= порог модели), при 16% — 0.033. `GET /macro` сигнализирует, когда порог пора пересмотреть.
 
 ## Экономические допущения
 

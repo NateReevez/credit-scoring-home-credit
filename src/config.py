@@ -18,6 +18,8 @@ DB_NAME = os.getenv("POSTGRES_DB", "credit_scoring")
 DB_USER = os.getenv("POSTGRES_USER", "scoring")
 DB_PASSWORD = os.getenv("POSTGRES_PASSWORD", "scoring")
 
+REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+
 DB_URL = f"postgresql+psycopg2://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 
 RANDOM_STATE = 42

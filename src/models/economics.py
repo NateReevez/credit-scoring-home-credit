@@ -50,6 +50,20 @@ class LoanEconomics:
         return g / (g + b)
 
 
+def margin_for_key_rate(key_rate_pct, loan_rate=0.18, opex=0.015):
+    """Маржа после фондирования и расходов при данной ключевой ставке (фондирование ≈ ключевая ставка).
+    При ставке 14% -> 18% - 14% - 1.5% = 2.5% годовых."""
+    return loan_rate - key_rate_pct / 100 - opex
+
+
+def breakeven_pd_for_key_rate(key_rate_pct, loan_rate=0.18, opex=0.015):
+    """Точка безубыточности PD при текущей ключевой ставке. Маржа <= 0 -> кредитовать невыгодно (0)."""
+    margin = margin_for_key_rate(key_rate_pct, loan_rate, opex)
+    if margin <= 0:
+        return 0.0
+    return LoanEconomics(margin_per_year=margin).breakeven_pd()
+
+
 def profit_curve(y, pd_pred, amount, econ=None, thresholds=None):
     """Фактическая прибыль портфеля при одобрении клиентов с PD < порога."""
     econ = econ or LoanEconomics()
